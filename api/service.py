@@ -20,7 +20,6 @@ import mimetypes
 import time
 import uuid
 from datetime import datetime, timezone
-from pathlib import Path
 
 from google import genai
 from google.genai import types
@@ -156,7 +155,7 @@ class ContentService:
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
         self.client = genai.Client(api_key=self.settings.google_api_key)
-        self.static_dir = Path(self.settings.static_dir)
+        self.static_dir = self.settings.static_path
         self.static_dir.mkdir(parents=True, exist_ok=True)
 
     # -- utilities ---------------------------------------------------------- #

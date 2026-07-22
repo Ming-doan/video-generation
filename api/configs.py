@@ -2,8 +2,13 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Directory of this package (`api/`). Relative static paths are anchored here so
+# the media location is stable no matter which cwd uvicorn is launched from.
+_API_DIR = Path(__file__).resolve().parent
 
 
 class Settings(BaseSettings):
@@ -36,6 +41,15 @@ class Settings(BaseSettings):
     @property
     def static_url_prefix(self) -> str:
         return "/static"
+
+    @property
+    def static_path(self) -> Path:
+        """Absolute media directory. Relative `static_dir` values (e.g. the
+        default `./static`) resolve against the `api/` package, not the cwd, so
+        `uvicorn ... --app-dir api` launched from the repo root still uses
+        `api/static`."""
+        p = Path(self.static_dir)
+        return p if p.is_absolute() else (_API_DIR / p).resolve()
 
 
 # ---------------------------------------------------------------------------

@@ -2,11 +2,26 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 import requests
 import streamlit as st
 
 API_BASE_URL = os.getenv("API_BASE_URL", "http://localhost:8000").rstrip("/")
+
+# Demo mode serves pre-generated sample clips instead of calling the API — used
+# when the AI Studio quota is exhausted. On by default; set DEMO_MODE=0 to hit
+# the real /generate endpoint.
+DEMO_MODE = os.getenv("DEMO_MODE", "1").lower() not in ("0", "false", "no")
+
+# Bundled sample videos live in `api/static`. Facebook (1:1) reuses the 16:9
+# clip, mirroring Veo's own 1:1 -> 16:9 fallback.
+DEMO_STATIC_DIR = Path(__file__).resolve().parent.parent / "api" / "static"
+DEMO_VIDEOS = {
+    "youtube": "Youtube.mp4",
+    "tiktok": "Tiktok.mp4",
+    "facebook": "Youtube.mp4",
+}
 
 PLATFORMS = {
     "YouTube (16:9)": "youtube",
@@ -16,7 +31,24 @@ PLATFORMS = {
 
 st.set_page_config(page_title="GenAI Content Studio", page_icon="🎬", layout="wide")
 st.title("🎬 GenAI Content Studio")
-st.caption(f"API: {API_BASE_URL}")
+st.caption(f"API: {API_BASE_URL}" + ("  ·  🎭 demo mode" if DEMO_MODE else ""))
+
+
+def render_demo(platform: str, product_name: str, platform_label: str) -> None:
+    """Show a pre-generated sample clip for the selected platform."""
+    st.info(
+        "🎭 Demo mode — showing a pre-generated sample clip "
+        "(live generation is disabled while the AI Studio quota is exhausted)."
+    )
+    fname = DEMO_VIDEOS.get(platform, "Youtube.mp4")
+    path = DEMO_STATIC_DIR / fname
+    st.success(f"Demo creative for **{product_name or 'your product'}** · {platform_label}")
+    st.subheader("Preview")
+    if path.exists():
+        st.video(path.read_bytes())
+        st.caption(fname)
+    else:
+        st.error(f"Demo video not found: {path}")
 
 tab_generate, tab_history = st.tabs(["Generate", "History"])
 
@@ -56,6 +88,8 @@ with tab_generate:
     if submitted:
         if not product_name.strip():
             st.error("Product name is required.")
+        elif DEMO_MODE:
+            render_demo(PLATFORMS[platform_label], product_name, platform_label)
         else:
             data = {
                 "product_name": product_name,
